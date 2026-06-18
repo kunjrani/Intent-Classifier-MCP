@@ -1,12 +1,12 @@
-# Intent-Aware SQL + RAG Multi-Agent Search
+# Intent-Aware SQL with RAG Multi-Agent Search
 
 Most AI search tools force users to choose between structured data lookup and document retrieval. This system eliminates that choice entirely.
 
 A single natural language query is automatically classified by a zero-shot intent router (Groq LLaMA3) and dispatched to one of two purpose-built agents:
 
 
-SQL Agent — generates safe, schema-grounded SELECT statements and executes them against a live SQLite database, then returns a human-readable summary.
-RAG Agent — performs two-stage semantic retrieval (bi-encoder dense search → cross-encoder reranking) over policy documents, with a strict relevance threshold to eliminate hallucinations.
+SQL Agent: generates safe, schema-grounded SELECT statements and executes them against a live SQLite database, then returns a human-readable summary.
+RAG Agent : performs two-stage semantic retrieval (bi-encoder dense search → cross-encoder reranking) over policy documents, with a strict relevance threshold to eliminate hallucinations.
 
 
 No configuration. No manual selection. The system decides.
@@ -45,41 +45,27 @@ What materials are prohibited in metro rail?
 
 ## Architecture Flow
 
-┌─────────────────────────────────────┐
-                        │         User Query (natural language) │
-                        └──────────────────┬──────────────────┘
-                                           │
-                                           ▼
-                        ┌─────────────────────────────────────┐
-                        │      Intent Router  (Groq LLaMA3-8B) │
-                        │   Pydantic structured output          │
-                        │   → agent + confidence + reasoning    │
-                        └──────────┬───────────────────────────┘
-                                   │
-                   ┌───────────────┴──────────────────┐
-                   │                                  │
-                   ▼                                  ▼
-    ┌──────────────────────────┐      ┌───────────────────────────────┐
-    │        SQL_AGENT         │      │           RAG_AGENT           │
-    │                          │      │                               │
-    │  1. Fetch live schema    │      │  1. Bi-encoder embed query    │
-    │  2. LLaMA3-70B generates │      │     (mxbai-embed-large-v1)    │
-    │     safe SELECT SQL      │      │  2. FAISS IndexFlatIP search  │
-    │  3. Read-only guard      │      │     top-K candidates          │
-    │  4. aiosqlite execution  │      │  3. Cross-encoder reranking   │
-    │  5. LLaMA3-70B summarise │      │     (mxbai-rerank-xsmall-v1)  │
-    │                          │      │  4. Hard threshold: score≥0.3 │
-    │  Source: Chinook SQLite  │      │  5. Grounded answer gen       │
-    └──────────────────────────┘      └───────────────────────────────┘
-                   │                                  │
-                   └───────────────┬──────────────────┘
-                                   │
-                                   ▼
-                        ┌─────────────────────────────────────┐
-                        │    Streamlit UI                      │
-                        │  Agent · Confidence · Reasoning      │
-                        │  Answer · SQL / Passages             │
-                        └─────────────────────────────────────┘
+```mermaid
+flowchart TD
+    A[User Query] --> B[Intent Router<br/>Groq + Pydantic structured output]
+    B -->|Database / music query| C[SQL_AGENT]
+    B -->|Transit policy query| D[RAG_AGENT]
+
+    C --> C1[Fetch Chinook schema]
+    C1 --> C2[Generate safe SELECT SQL]
+    C2 --> C3[Read-only SQL guard]
+    C3 --> C4[Execute with aiosqlite]
+    C4 --> C5[Summarize SQL result]
+
+    D --> D1[Embed query]
+    D1 --> D2[Search FAISS index]
+    D2 --> D3[Rerank retrieved passages]
+    D3 --> D4[Generate grounded answer]
+
+    C5 --> E[Streamlit UI]
+    D4 --> E
+    E --> F[Answer + routing metadata + SQL/passages]
+```
 
 ## Project Structure
 
@@ -217,4 +203,3 @@ python -m src.main --interactive
 - aiosqlite
 - Pydantic
 - GitHub Actions
-
