@@ -1,0 +1,13 @@
+[MESSAGES CONTROL]
+disable=
+    import-error
+
+[TYPECHECK]
+ignored-modules=
+    faiss,
+    groq,
+    mcp,
+    mcp.server,
+    mcp.server.stdio,
+    mcp.types,
+    sentence_transformers

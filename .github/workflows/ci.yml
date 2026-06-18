@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install lint deps
+        run: pip install pylint mypy types-tqdm
+
+      - name: Pylint (src/)
+        run: pylint src/ --disable=C0114,C0115,C0116,R0903 --fail-under=8.0
+
+      - name: Mypy (src/)
+        run: mypy src/ --ignore-missing-imports --strict-optional
+
+  import-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      # Install only lightweight deps for import check (no torch/faiss on CI)
+      - name: Install core deps
+        run: |
+          pip install pydantic python-dotenv groq openai aiosqlite \
+                      numpy tqdm pandas streamlit mcp
+
+      - name: Smoke-test imports
+        run: |
+          python -c "
+          import sys; sys.path.insert(0, '.')
+          from src.agents.router import RouteDecision, AgentType
+          from src.utils.db_fetcher import _guard_readonly
+          print('Import smoke-test passed.')
+          "
